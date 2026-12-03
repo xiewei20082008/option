@@ -24,6 +24,20 @@ const APYCalculator = (() => {
     return { apy, days, periodReturn: profit / principal };
   }
 
+  function calculateProfit(start, end, principal, apy) {
+    const days = (end - start) / 86400000;
+    if (!Number.isFinite(days) || days <= 0) throw new Error("The end date must be after the start date.");
+    if (!Number.isFinite(principal) || principal <= 0) throw new Error("Investment must be a finite number greater than zero.");
+    if (!Number.isFinite(apy) || apy < -1) throw new Error("APY must be finite and at least -100%.");
+    const periodReturn = apy === -1 ? -1 : Math.expm1(Math.log1p(apy) * days / 365);
+    const profit = principal * periodReturn;
+    const finalValue = principal + profit;
+    if (!Number.isFinite(periodReturn) || !Number.isFinite(profit) || !Number.isFinite(finalValue)) {
+      throw new Error("The estimated profit is too large to calculate.");
+    }
+    return { profit, days, periodReturn, finalValue };
+  }
+
   function parseAmount(value) {
     if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value.trim())) {
       throw new Error("Enter numeric amounts, without currency symbols or thousands separators.");
@@ -31,6 +45,6 @@ const APYCalculator = (() => {
     return Number(value.trim());
   }
 
-  return { parseDate, calculateAPY, parseAmount };
+  return { parseDate, calculateAPY, calculateProfit, parseAmount };
 })();
 if (typeof module !== "undefined") module.exports = APYCalculator;

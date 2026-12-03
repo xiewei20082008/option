@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { parseDate, calculateAPY, parseAmount } = require('../web/calculator.js');
+const { parseDate, calculateAPY, calculateProfit, parseAmount } = require('../web/calculator.js');
 const start = parseDate('13-11-2026');
 const end = parseDate('13-11-2027');
 
@@ -30,4 +30,28 @@ test('rejects invalid periods, amounts, losses, and overflow', () => {
   assert.throws(() => calculateAPY(start, parseDate('14-11-2026'), 1, 1e100));
   for (const value of ['', ' ', '1,000', '£20', '0x10', 'NaN']) assert.throws(() => parseAmount(value));
   assert.equal(parseAmount(' -30.5 '), -30.5);
+});
+test('calculates profit from APY as the exact inverse of calculateAPY', () => {
+  const yearly = calculateProfit(start, end, 660, 30 / 660);
+  assert.ok(Math.abs(yearly.profit - 30) < 1e-12);
+  assert.ok(Math.abs(yearly.finalValue - 690) < 1e-12);
+  assert.equal(yearly.days, 365);
+
+  const shortEnd = parseDate('23-11-2026');
+  const shortApy = calculateAPY(start, shortEnd, 100, 1).apy;
+  const shortProfit = calculateProfit(start, shortEnd, 100, shortApy);
+  assert.ok(Math.abs(shortProfit.profit - 1) < 1e-12);
+  assert.ok(Math.abs(shortProfit.periodReturn - 0.01) < 1e-12);
+
+  assert.equal(calculateProfit(start, end, 660, 0).profit, 0);
+  assert.equal(calculateProfit(start, end, 660, -1).profit, -660);
+  assert.equal(calculateProfit(start, end, 660, -1).finalValue, 0);
+});
+test('rejects invalid inputs for calculateProfit', () => {
+  for (const [p, apy] of [[0, 0.05], [-10, 0.05], [Infinity, 0.05], [100, NaN], [100, -1.01]]) {
+    assert.throws(() => calculateProfit(start, end, p, apy));
+  }
+  assert.throws(() => calculateProfit(start, start, 100, 0.05));
+  assert.throws(() => calculateProfit(end, start, 100, 0.05));
+  assert.throws(() => calculateProfit(start, parseDate('13-11-2036'), 1e300, 1e100));
 });
